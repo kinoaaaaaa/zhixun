@@ -1,6 +1,5 @@
 import {createClient} from '@supabase/supabase-js'
-import Taro from '@tarojs/taro'
-import {showToast} from '@tarojs/taro'
+import Taro, {showToast} from '@tarojs/taro'
 
 const supabaseUrl: string = process.env.TARO_APP_SUPABASE_URL
 const supabaseAnonKey: string = process.env.TARO_APP_SUPABASE_ANON_KEY || 'TOKEN'
@@ -26,7 +25,7 @@ export const customFetch: typeof fetch = async (url: string, options: RequestIni
   // 全局启停提示
   if (res.statusCode > 300 && res.data?.code === 'SupabaseNotReady' && !noticed) {
     const tip = res.data.message || res.data.msg || '服务端报错'
-    noticed = true;
+    noticed = true
     showToast({
       title: tip,
       icon: 'error'

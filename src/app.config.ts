@@ -1,25 +1,50 @@
-const pages = ['pages/home/index', 'pages/login/index']
+const pages = [
+  'pages/home/index',
+  'pages/search/index',
+  'pages/publish/index',
+  'pages/profile/index',
+  'pages/login/index',
+  'pages/detail/index'
+]
 
-//  To fully leverage TypeScript's type safety and ensure its correctness, always enclose the configuration object within the global defineAppConfig helper function.
 export default defineAppConfig({
   pages,
   tabBar: {
-    // at least two items are required
+    color: '#999999',
+    selectedColor: '#E91E63',
+    backgroundColor: '#ffffff',
+    borderStyle: 'white',
     list: [
       {
         pagePath: 'pages/home/index',
-        text: 'Home'
+        text: '首页',
+        iconPath: './assets/images/unselected/home.png',
+        selectedIconPath: './assets/images/selected/home.png'
+      },
+      {
+        pagePath: 'pages/search/index',
+        text: '搜索',
+        iconPath: './assets/images/unselected/search.png',
+        selectedIconPath: './assets/images/selected/search.png'
+      },
+      {
+        pagePath: 'pages/publish/index',
+        text: '发布',
+        iconPath: './assets/images/unselected/publish.png',
+        selectedIconPath: './assets/images/selected/publish.png'
+      },
+      {
+        pagePath: 'pages/profile/index',
+        text: '我的',
+        iconPath: './assets/images/unselected/profile.png',
+        selectedIconPath: './assets/images/selected/profile.png'
       }
-      // {
-      //     pagePath: 'pages/welcome/index',
-      //     text: 'welcome'
-      // }
     ]
   },
   window: {
     backgroundTextStyle: 'light',
     navigationBarBackgroundColor: '#fff',
-    navigationBarTitleText: 'WeChat',
+    navigationBarTitleText: '智能笔记',
     navigationBarTextStyle: 'black'
   }
 })
