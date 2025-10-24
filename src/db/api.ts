@@ -146,6 +146,48 @@ export async function searchNotes(query: string): Promise<NoteWithProfile[]> {
   return Array.isArray(data) ? data : []
 }
 
+/**
+ * 根据多个关键词搜索笔记（任意关键词匹配即可返回结果）
+ * @param keywords 关键词数组
+ * @returns 匹配的笔记列表
+ */
+export async function searchNotesByKeywords(keywords: string[]): Promise<NoteWithProfile[]> {
+  if (keywords.length === 0) {
+    return []
+  }
+
+  try {
+    // 构建 OR 查询条件：每个关键词都在 title、content、ai_summary 中搜索
+    const orConditions: string[] = []
+
+    for (const keyword of keywords) {
+      // 对每个关键词，在三个字段中搜索
+      orConditions.push(`title.ilike.%${keyword}%`)
+      orConditions.push(`content.ilike.%${keyword}%`)
+      orConditions.push(`ai_summary.ilike.%${keyword}%`)
+    }
+
+    const {data, error} = await supabase
+      .from('notes')
+      .select(`
+        *,
+        profile:profiles(*)
+      `)
+      .or(orConditions.join(','))
+      .order('created_at', {ascending: false})
+
+    if (error) {
+      console.error('多关键词搜索笔记失败:', error)
+      return []
+    }
+
+    return Array.isArray(data) ? data : []
+  } catch (err) {
+    console.error('多关键词搜索异常:', err)
+    return []
+  }
+}
+
 export async function uploadImage(file: UploadFileInput): Promise<UploadResult> {
   try {
     const timestamp = Date.now()

@@ -58,7 +58,46 @@ const description = await generateImageDescriptions(
 - 图片与笔记内容的关联性
 - 图片传达的情感或氛围
 
-### 2. 生成搜索意图 (generateSearchIntent)
+### 2. 提取搜索关键词并进行 AI 联想 (generateSearchKeywords) ⭐ 推荐
+
+在用户进行搜索时调用，提取用户输入中的关键词，并基于这些关键词进行 AI 联想，生成相关关键词数组。
+
+**参数：**
+- `searchText: string` - 搜索文字
+- `imageUrl?: string` - 搜索图片URL（可选）
+
+**返回：**
+- `Promise<string[]>` - 关键词数组（包含提取的关键词和联想的关键词）
+
+**使用示例：**
+```typescript
+import { generateSearchKeywords } from '@/services/ai'
+
+// 纯文字搜索
+const keywords1 = await generateSearchKeywords('想吃汉堡')
+// 返回: ['汉堡', '薯条', '可乐', '快餐', '麦当劳', '肯德基', '汉堡王']
+
+// 文字 + 图片搜索
+const keywords2 = await generateSearchKeywords(
+  '这是什么菜',
+  'https://example.com/food.jpg'
+)
+// 返回: ['红烧肉', '猪肉', '中餐', '家常菜', '烹饪', '美食']
+```
+
+**AI 工作流程：**
+1. 提取用户输入中的关键词（如："想吃汉堡" → "想"、"吃"、"汉堡"）
+2. 基于关键词进行联想（如："汉堡" → "薯条"、"可乐"、"快餐"）
+3. 返回所有关键词数组
+
+**搜索匹配规则：**
+- 笔记的 `title`、`content`、`ai_summary` 字段中只要包含**任一关键词**，即可作为搜索结果返回
+- 支持模糊匹配，不区分大小写
+- 例如：用户输入"想吃汉堡"，AI 提取关键词"汉堡"、"薯条"、"可乐"，则笔记中包含"汉堡"或"薯条"或"可乐"的都会被返回
+
+### 3. 生成搜索意图 (generateSearchIntent) [已废弃]
+
+⚠️ **已废弃**：建议使用 `generateSearchKeywords` 获取关键词数组，以支持更灵活的多关键词匹配搜索。
 
 在用户进行搜索时调用，根据输入的文字和图片，总结用户的搜索意图。
 
@@ -67,7 +106,7 @@ const description = await generateImageDescriptions(
 - `imageUrl?: string` - 搜索图片URL（可选）
 
 **返回：**
-- `Promise<string>` - 搜索意图总结
+- `Promise<string>` - 搜索意图总结（所有关键词用空格连接）
 
 **使用示例：**
 ```typescript
@@ -89,7 +128,7 @@ const intent2 = await generateSearchIntent(
 - 结合图片内容（如果有）
 - 生成便于数据库搜索的查询文本
 
-### 3. 测试 AI 连接 (testAIConnection)
+### 4. 测试 AI 连接 (testAIConnection)
 
 测试 AI API 是否可用。
 
@@ -124,9 +163,15 @@ if (isConnected) {
 1. 用户输入搜索文字（可选）
 2. 用户上传搜索图片（可选）
 3. 上传图片到 Supabase Storage（如果有）
-4. **调用 AI 生成搜索意图**
-5. 使用生成的意图在数据库中搜索
+4. **调用 AI 提取关键词并进行联想**
+5. 使用多关键词在数据库中搜索（任意关键词匹配即可）
 6. 返回匹配的笔记列表
+
+**示例：**
+- 用户输入："想吃汉堡"
+- AI 提取关键词：想、吃、汉堡
+- AI 联想关键词：薯条、可乐、快餐、麦当劳、肯德基
+- 数据库搜索：笔记的 AI 摘要中只要包含"汉堡"或"薯条"或"可乐"等任一关键词，都会被返回
 
 ## 错误处理
 
@@ -142,10 +187,10 @@ if (isConnected) {
 1. **图片数量限制**：每次最多处理 3 张图片，避免 token 过多
 2. **Token 限制**：
    - 图片描述：max_tokens = 1000
-   - 搜索意图：max_tokens = 200
+   - 搜索关键词提取：max_tokens = 300
 3. **Temperature 设置**：
    - 图片描述：0.7（更有创意）
-   - 搜索意图：0.5（更精确）
+   - 搜索关键词提取：0.7（更灵活的联想）
 
 ## 注意事项
 

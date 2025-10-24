@@ -2,9 +2,9 @@ import {Button, Image, Input, ScrollView, Text, View} from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import {useAuth} from 'miaoda-auth-taro'
 import {useCallback, useState} from 'react'
-import {searchNotes, uploadImage} from '@/db/api'
+import {searchNotesByKeywords, uploadImage} from '@/db/api'
 import type {NoteWithProfile, UploadFileInput} from '@/db/types'
-import {generateSearchIntent} from '@/services/ai'
+import {generateSearchKeywords} from '@/services/ai'
 
 const Search = () => {
   const {user} = useAuth({guard: true})
@@ -13,6 +13,7 @@ const Search = () => {
   const [results, setResults] = useState<NoteWithProfile[]>([])
   const [loading, setLoading] = useState(false)
   const [searched, setSearched] = useState(false)
+  const [extractedKeywords, setExtractedKeywords] = useState<string[]>([])
 
   const handleChooseImage = useCallback(async () => {
     try {
@@ -50,7 +51,7 @@ const Search = () => {
     setSearched(true)
 
     try {
-      let query = searchText.trim()
+      const query = searchText.trim()
       let uploadedImageUrl = ''
 
       // 第一步：如果有图片，先上传图片
@@ -63,20 +64,26 @@ const Search = () => {
         }
       }
 
-      // 第二步：调用AI生成搜索意图
+      // 第二步：调用AI提取关键词并进行联想
+      let keywords: string[] = []
       if (query || uploadedImageUrl) {
         Taro.showLoading({title: 'AI分析搜索意图...'})
-        const searchIntent = await generateSearchIntent(query, uploadedImageUrl)
+        keywords = await generateSearchKeywords(query, uploadedImageUrl)
 
-        // 使用AI生成的搜索意图作为查询关键词
-        if (searchIntent) {
-          query = searchIntent
-        }
+        // 保存提取的关键词用于显示
+        setExtractedKeywords(keywords)
+
+        console.log('提取的关键词:', keywords)
       }
 
-      // 第三步：在数据库中搜索
+      // 如果没有提取到关键词，使用原始搜索文字
+      if (keywords.length === 0 && query) {
+        keywords = [query]
+      }
+
+      // 第三步：使用多关键词在数据库中搜索（任意关键词匹配即可）
       Taro.showLoading({title: '搜索中...'})
-      const data = await searchNotes(query)
+      const data = await searchNotesByKeywords(keywords)
       setResults(data)
       Taro.hideLoading()
 
@@ -155,6 +162,18 @@ const Search = () => {
             智能搜索
           </Button>
         </View>
+
+        {/* 显示提取的关键词 */}
+        {extractedKeywords.length > 0 && (
+          <View className="mt-3 flex flex-wrap gap-2">
+            <Text className="text-xs text-gray-500">搜索关键词：</Text>
+            {extractedKeywords.map((keyword, index) => (
+              <View key={index} className="bg-blue-50 text-blue-600 px-2 py-1 rounded-full text-xs">
+                {keyword}
+              </View>
+            ))}
+          </View>
+        )}
       </View>
 
       <ScrollView scrollY className="h-screen box-border">
@@ -167,7 +186,7 @@ const Search = () => {
             <View className="flex flex-col justify-center items-center py-20">
               <View className="i-mdi-text-search text-6xl text-gray-300 mb-4" />
               <Text className="text-gray-400">输入关键词或上传图片</Text>
-              <Text className="text-gray-400 text-sm mt-2">开始智能搜索笔记</Text>
+              <Text className="text-gray-400 text-sm mt-2">AI 会自动提取和联想相关关键词</Text>
             </View>
           ) : results.length === 0 ? (
             <View className="flex flex-col justify-center items-center py-20">

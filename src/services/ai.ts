@@ -172,17 +172,20 @@ export async function generateImageDescriptions(title: string, content: string, 
 }
 
 /**
- * 根据用户输入的文字和图片，总结搜索意图
+ * 根据用户输入的文字和图片，提取关键词并进行 AI 联想
  * @param searchText 搜索文字
  * @param imageUrl 搜索图片URL（可选）
- * @returns 搜索意图总结
+ * @returns 包含原始关键词和联想关键词的字符串数组
  */
-export async function generateSearchIntent(searchText: string, imageUrl?: string): Promise<string> {
+export async function generateSearchKeywords(searchText: string, imageUrl?: string): Promise<string[]> {
   try {
     const messageContent: MessageContent[] = []
 
     // 构造提示词
-    let promptText = `请根据用户的搜索输入，总结用户想要搜索的内容关键词。
+    let promptText = `请根据用户的搜索输入，完成以下任务：
+
+1. 提取用户输入中的关键词
+2. 基于这些关键词进行联想，生成相关的关键词
 
 用户输入的文字：${searchText || '（无文字输入）'}`
 
@@ -192,8 +195,13 @@ export async function generateSearchIntent(searchText: string, imageUrl?: string
 
     promptText += `
 
-请提取关键词和搜索意图，用简洁的语言总结（不超过100字），便于在笔记数据库中搜索匹配。
-只输出关键词和搜索意图，不要有其他解释。`
+示例：
+用户输入："想吃汉堡"
+提取关键词：想、吃、汉堡
+联想关键词：薯条、可乐、快餐、麦当劳、肯德基、汉堡王
+
+请按照以下格式输出（只输出关键词，用空格分隔，不要有其他解释）：
+汉堡 薯条 可乐 快餐 麦当劳 肯德基 汉堡王`
 
     messageContent.push({
       type: 'text',
@@ -218,16 +226,47 @@ export async function generateSearchIntent(searchText: string, imageUrl?: string
           content: messageContent
         }
       ],
-      temperature: 0.5,
-      max_tokens: 200
+      temperature: 0.7,
+      max_tokens: 300
     }
 
-    const intent = await callChatCompletion(request)
-    return intent
+    const response = await callChatCompletion(request)
+
+    if (!response) {
+      // 如果 AI 失败，至少返回原始搜索文字作为关键词
+      return searchText ? [searchText] : []
+    }
+
+    // 解析 AI 返回的关键词（用空格分隔）
+    const keywords = response
+      .trim()
+      .split(/[\s,，、]+/) // 支持空格、逗号、顿号分隔
+      .filter((keyword) => keyword.length > 0)
+      .map((keyword) => keyword.trim())
+
+    // 如果没有提取到关键词，返回原始搜索文字
+    if (keywords.length === 0 && searchText) {
+      return [searchText]
+    }
+
+    return keywords
   } catch (error) {
-    console.error('生成搜索意图失败:', error)
-    return searchText // 如果失败，返回原始搜索文字
+    console.error('生成搜索关键词失败:', error)
+    // 如果失败，返回原始搜索文字作为关键词
+    return searchText ? [searchText] : []
   }
+}
+
+/**
+ * 根据用户输入的文字和图片，总结搜索意图（保留旧接口以兼容）
+ * @param searchText 搜索文字
+ * @param imageUrl 搜索图片URL（可选）
+ * @returns 搜索意图总结
+ * @deprecated 建议使用 generateSearchKeywords 获取关键词数组
+ */
+export async function generateSearchIntent(searchText: string, imageUrl?: string): Promise<string> {
+  const keywords = await generateSearchKeywords(searchText, imageUrl)
+  return keywords.join(' ')
 }
 
 /**
