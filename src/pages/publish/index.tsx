@@ -4,6 +4,7 @@ import {useAuth} from 'miaoda-auth-taro'
 import {useCallback, useState} from 'react'
 import {createNote, uploadImage} from '@/db/api'
 import type {NoteImage, UploadFileInput} from '@/db/types'
+import {generateImageDescriptions} from '@/services/ai'
 
 const Publish = () => {
   const {user} = useAuth({guard: true})
@@ -40,11 +41,6 @@ const Publish = () => {
     setSelectedImages(newImages)
   }
 
-  const generateAISummary = useCallback((noteTitle: string, noteContent: string): string => {
-    const summary = `${noteTitle} - ${noteContent.substring(0, 100)}`
-    return summary
-  }, [])
-
   const handlePublish = useCallback(async () => {
     if (!title.trim()) {
       Taro.showToast({
@@ -77,16 +73,17 @@ const Publish = () => {
       const uploadedImages: NoteImage[] = []
       let coverImageUrl = ''
 
+      // 第一步：上传所有图片
       if (selectedImages.length > 0) {
+        Taro.showLoading({title: '上传图片中...'})
         for (let i = 0; i < selectedImages.length; i++) {
           const file = selectedImages[i]
           const result = await uploadImage(file)
 
           if (result.success && result.url) {
-            const imageDescription = `图片${i + 1}: ${title} - ${content.substring(0, 50)}`
             uploadedImages.push({
               url: result.url,
-              description: imageDescription
+              description: '' // 先留空，稍后由AI生成
             })
 
             if (i === 0) {
@@ -96,8 +93,32 @@ const Publish = () => {
         }
       }
 
-      const aiSummary = generateAISummary(title, content)
+      // 第二步：调用AI生成图片描述
+      let aiGeneratedDescription = ''
+      if (uploadedImages.length > 0) {
+        Taro.showLoading({title: 'AI分析图片中...'})
+        const imageUrls = uploadedImages.map((img) => img.url)
+        aiGeneratedDescription = await generateImageDescriptions(title, content, imageUrls)
 
+        // 将AI生成的描述保存到图片数组中
+        if (aiGeneratedDescription) {
+          // 将描述分配给每张图片
+          const descriptions = aiGeneratedDescription.split('\n').filter((d) => d.trim())
+          uploadedImages.forEach((img, index) => {
+            if (descriptions[index]) {
+              img.description = descriptions[index].trim()
+            } else {
+              img.description = aiGeneratedDescription.substring(0, 100)
+            }
+          })
+        }
+      }
+
+      // 第三步：生成AI摘要（使用AI描述或简单摘要）
+      const aiSummary = aiGeneratedDescription || `${title} - ${content.substring(0, 100)}`
+
+      // 第四步：创建笔记
+      Taro.showLoading({title: '保存笔记中...'})
       const note = await createNote(user.id, {
         title: title.trim(),
         content: content.trim(),
@@ -135,7 +156,7 @@ const Publish = () => {
     } finally {
       setPublishing(false)
     }
-  }, [title, content, selectedImages, user, generateAISummary])
+  }, [title, content, selectedImages, user])
 
   if (!user) {
     return null

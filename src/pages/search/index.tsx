@@ -4,6 +4,7 @@ import {useAuth} from 'miaoda-auth-taro'
 import {useCallback, useState} from 'react'
 import {searchNotes, uploadImage} from '@/db/api'
 import type {NoteWithProfile, UploadFileInput} from '@/db/types'
+import {generateSearchIntent} from '@/services/ai'
 
 const Search = () => {
   const {user} = useAuth({guard: true})
@@ -50,28 +51,50 @@ const Search = () => {
 
     try {
       let query = searchText.trim()
+      let uploadedImageUrl = ''
 
+      // 第一步：如果有图片，先上传图片
       if (searchImage) {
-        Taro.showLoading({title: '分析图片中...'})
+        Taro.showLoading({title: '上传图片中...'})
         const uploadResult = await uploadImage(searchImage)
-        Taro.hideLoading()
 
         if (uploadResult.success && uploadResult.url) {
-          query = `${query} 图片搜索`.trim()
+          uploadedImageUrl = uploadResult.url
         }
       }
 
+      // 第二步：调用AI生成搜索意图
+      if (query || uploadedImageUrl) {
+        Taro.showLoading({title: 'AI分析搜索意图...'})
+        const searchIntent = await generateSearchIntent(query, uploadedImageUrl)
+
+        // 使用AI生成的搜索意图作为查询关键词
+        if (searchIntent) {
+          query = searchIntent
+        }
+      }
+
+      // 第三步：在数据库中搜索
+      Taro.showLoading({title: '搜索中...'})
       const data = await searchNotes(query)
       setResults(data)
+      Taro.hideLoading()
 
       if (data.length === 0) {
         Taro.showToast({
           title: '未找到相关笔记',
           icon: 'none'
         })
+      } else {
+        Taro.showToast({
+          title: `找到 ${data.length} 条相关笔记`,
+          icon: 'success',
+          duration: 1500
+        })
       }
     } catch (err) {
       console.error('搜索失败:', err)
+      Taro.hideLoading()
       Taro.showToast({
         title: '搜索失败，请重试',
         icon: 'none'
