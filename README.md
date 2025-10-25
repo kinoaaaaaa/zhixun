@@ -1,3 +1,7 @@
+# Welcome to Your Miaoda Project
+Miaoda Application Link URL
+    URL:https://www.miaoda.cn/projects/app-72s2gaaoto8x
+
 # 智能笔记小程序
 
 一款基于微信平台的智能笔记分享小程序，具有类似小红书的前端页面设计，支持用户发布包含文字和图片的笔记内容，并提供智能搜索功能。

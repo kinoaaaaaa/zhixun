@@ -1,3 +1,7 @@
+# Welcome to Your Miaoda Project
+Miaoda Application Link URL
+    URL:https://www.miaoda.cn/projects/app-72s2gaaoto8x
+
 # AI 服务模块
 
 本模块封装了对 qwen/qwen2.5-vl-72b-instruct 视觉大模型的调用，提供智能图片描述和搜索意图理解功能。

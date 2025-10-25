@@ -41,3 +41,8 @@ output/
 .sync
 history/*.json
 .vite_cache
+
+.env
+.env.development
+.env.test
+*.md
